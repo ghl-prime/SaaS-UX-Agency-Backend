@@ -19,7 +19,11 @@ export interface SmtpSettings {
 }
 
 export interface MailMessage {
-  to: string;
+  to: string | string[];
+  cc?: string[];
+  bcc?: string[];
+  /** Overrides the SMTP "Reply-to" (e.g. the visitor's address on form notifications). */
+  replyTo?: string;
   subject: string;
   html: string;
   text: string;
@@ -65,7 +69,14 @@ export function describeSmtpError(err: unknown): string {
 export async function sendWith(settings: SmtpSettings, pass: string, msg: MailMessage): Promise<void> {
   const from = settings.fromName ? `"${settings.fromName.replace(/"/g, '')}" <${settings.fromEmail}>` : settings.fromEmail;
   try {
-    await transportFor(settings, pass).sendMail({ from, replyTo: settings.replyTo || undefined, ...msg });
+    const { replyTo, cc, bcc, ...rest } = msg;
+    await transportFor(settings, pass).sendMail({
+      from,
+      replyTo: replyTo || settings.replyTo || undefined,
+      cc: cc?.length ? cc : undefined,
+      bcc: bcc?.length ? bcc : undefined,
+      ...rest,
+    });
   } catch (err) {
     throw ApiError.badRequest(describeSmtpError(err));
   }
@@ -85,7 +96,7 @@ export async function trySendMail(msg: MailMessage): Promise<{ sent: boolean; er
     return { sent: true };
   } catch (err) {
     const error = err instanceof ApiError ? err.message : 'Email could not be sent';
-    console.warn(`[mail] ${msg.subject} → ${msg.to}: ${error}`);
+    console.warn(`[mail] ${msg.subject} → ${[msg.to].flat().join(', ')}: ${error}`);
     return { sent: false, error };
   }
 }

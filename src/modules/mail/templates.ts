@@ -2,7 +2,7 @@ import type { MailMessage } from './mailer.js';
 
 const BRAND = 'SaaX';
 
-function esc(s: string): string {
+export function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
