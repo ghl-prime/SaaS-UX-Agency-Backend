@@ -38,7 +38,34 @@ export const SEO_PAGES = [
       description: 'Tell us what isn’t working or what you want to build, and we’ll prepare for a meaningful first conversation.',
     },
   },
+  {
+    key: 'book',
+    label: 'Book a Schedule',
+    path: '/book',
+    defaults: {
+      title: 'Book a Schedule — SaaX',
+      description: 'Pick a time that suits you for a first conversation about your product, your goals, and what needs to happen next.',
+    },
+  },
+  {
+    key: 'privacy',
+    label: 'Privacy Policy',
+    path: '/privacy-policy',
+    defaults: { title: 'Privacy Policy — SaaX', description: 'How SaaSX collects, uses, and protects the information you share with us.' },
+  },
+  {
+    key: 'terms',
+    label: 'Terms & Conditions',
+    path: '/terms',
+    defaults: { title: 'Terms & Conditions — SaaX', description: 'The terms that apply when you use the SaaSX website and our design services.' },
+  },
 ] as const;
+
+/** schema.org types a page can declare (used for its WebPage JSON-LD). */
+export const PAGE_SCHEMA_TYPES = ['WebPage', 'AboutPage', 'ContactPage', 'CollectionPage', 'FAQPage', 'ItemPage', 'ProfilePage'] as const;
+/** Sensible schema.org type per page when none was chosen. */
+export const DEFAULT_SCHEMA_TYPE: Record<string, (typeof PAGE_SCHEMA_TYPES)[number]> = { works: 'CollectionPage', about: 'AboutPage', contact: 'ContactPage' };
+export const ORGANIZATION_TYPES = ['Organization', 'ProfessionalService', 'LocalBusiness', 'Corporation', 'Person'] as const;
 
 export const SEO_KEYS = ['global', ...SEO_PAGES.map((p) => p.key)] as const;
 
@@ -49,6 +76,26 @@ export const GLOBAL_SEO_DEFAULTS = {
   description: 'We design intuitive digital products, clear interfaces, and consistent user journeys.',
   twitterHandle: '',
   allowIndexing: true,
+  /** Branded share image shipped in public/uploads/global/og (registered in the Media Library on start). */
+  ogImage: '/uploads/global/og/default-og.jpg',
+  locale: 'en_US',
+  themeColor: '#b4d32f',
+  organization: {
+    type: 'ProfessionalService',
+    name: 'SaaSX',
+    legalName: '',
+    logo: '',
+    email: '',
+    phone: '',
+    foundingDate: '',
+    priceRange: '',
+    address: { street: '', city: '', region: '', postalCode: '', country: '' },
+    sameAs: [] as string[],
+  },
+  schema: { organization: true, website: true, breadcrumbs: true, custom: '' },
+  verification: { google: '', bing: '', yandex: '', pinterest: '', facebook: '' },
+  analytics: { gaId: '', gtmId: '' },
+  robots: { disallow: ['/admin', '/thank-you'], maxImagePreview: 'large' },
 };
 
 const seoSchema = new Schema(
@@ -63,15 +110,28 @@ const seoSchema = new Schema(
     ogImage: { type: String, default: '' },
     canonical: { type: String, default: '' },
     noindex: { type: Boolean, default: false },
+    nofollow: { type: Boolean, default: false },
+    schemaType: { type: String, default: '' },
+    /** Extra JSON-LD for this page, as a JSON string (object or array). */
+    jsonLd: { type: String, default: '' },
+    /** Shorter name used in breadcrumbs. */
+    breadcrumb: { type: String, default: '' },
     // Global-only fields
     siteName: { type: String, default: '' },
     siteUrl: { type: String, default: '' },
     titleTemplate: { type: String, default: '' },
     twitterHandle: { type: String, default: '' },
     allowIndexing: { type: Boolean, default: true },
+    locale: { type: String, default: 'en_US' },
+    themeColor: { type: String, default: '' },
+    organization: { type: Schema.Types.Mixed, default: undefined },
+    schema: { type: Schema.Types.Mixed, default: undefined },
+    verification: { type: Schema.Types.Mixed, default: undefined },
+    analytics: { type: Schema.Types.Mixed, default: undefined },
+    robots: { type: Schema.Types.Mixed, default: undefined },
     updatedBy: { type: Schema.Types.ObjectId, ref: 'Admin' },
   },
-  { timestamps: true },
+  { timestamps: true, minimize: false },
 );
 
 export type SeoRecord = InferSchemaType<typeof seoSchema>;

@@ -15,6 +15,8 @@ import { pageImageRouter, publicPageImageRouter } from './modules/page-images/pa
 import { projectRouter, publicProjectRouter } from './modules/projects/project.routes.js';
 import { publicSeoRouter, seoRouter } from './modules/seo/seo.routes.js';
 import { settingsRouter } from './modules/settings/settings.routes.js';
+import { publicSiteRouter, siteRouter } from './modules/site/site.routes.js';
+import { publicSubmissionRouter, submissionRouter } from './modules/submissions/submission.routes.js';
 import { usersRouter } from './modules/users/users.routes.js';
 
 export function createApp() {
@@ -38,6 +40,8 @@ export function createApp() {
   api.use('/public/page-images', publicPageImageRouter);
   api.use('/public/projects', publicProjectRouter);
   api.use('/public/seo', publicSeoRouter);
+  api.use('/public/site', publicSiteRouter);
+  api.use('/public/submissions', publicSubmissionRouter);
 
   // Auth (login, password reset, invitations, own account)
   api.use('/auth', authRouter);
@@ -57,6 +61,8 @@ export function createApp() {
   admin.use('/page-images', pageImageRouter);
   admin.use('/projects', requirePermission('projects'), projectRouter);
   admin.use('/seo', requirePermission('seo'), seoRouter);
+  admin.use('/submissions', requirePermission('submissions'), submissionRouter);
+  admin.use('/site-settings', requirePermission('site'), siteRouter);
   admin.use('/users', requirePermission('users'), usersRouter);
   admin.use('/settings', requireDeveloper, settingsRouter);
   api.use(admin);

@@ -34,7 +34,7 @@ The frontend proxies `/api/*` to this server (set `BACKEND_URL` in the frontend 
 | Role | Access |
 | --- | --- |
 | **Developer** | Everything, including Email (SMTP) settings and managing other developers |
-| **Admin** | Only the areas granted: `projects`, `media`, `pageImages`, `seo`, `users` (team) |
+| **Admin** | Only the areas granted: `projects`, `media`, `pageImages`, `seo`, `submissions`, `site`, `users` (team) |
 
 Admins with `users` can invite/manage admins but can't grant access they don't have. There's always at least
 one active developer. Old roles migrate automatically (`owner` → developer, `editor` → admin).
@@ -47,10 +47,34 @@ admin to share manually; in development, forgot-password links are also printed 
 
 ## Projects & SEO
 
+SEO also covers JSON-LD (Organization/WebSite site-wide, a typed WebPage + BreadcrumbList per page, custom
+JSON-LD per page or site-wide, CreativeWork for case studies), Search Console/Bing/Yandex/Pinterest/Facebook
+verification codes, GA4/GTM IDs, locale, theme colour and extra `robots.txt` disallow paths.
+
+
 Case studies live in MongoDB (`projects`). On first start with an empty collection they're imported from
 `PROJECTS_SEED_FILE`, carrying over any project images replaced earlier on Page Images. The website reads
 `/api/public/projects` and `/api/public/seo` (cached; admin edits expire the cache). Moving a library image
 rewrites project/SEO URLs that use it; deleting an image a project uses is blocked.
+
+## Form submissions
+
+The website contact form posts to `POST /api/public/submissions` (rate-limited, with a honeypot field that
+files bots under *Spam*). Each submission is stored in `submissions`, then — after the response — the server:
+
+- emails the team (To / CC / BCC from **Admin → Form settings**, reply-to = the visitor),
+- sends the visitor an auto-reply,
+- POSTs JSON to every active webhook, signed with `X-SaaSX-Signature: sha256=<HMAC of the body>` when a
+  secret is set (secrets are stored encrypted like the SMTP password).
+
+The outcome of each is recorded on the submission and can be retried from **Admin → Submissions**, where
+admins also reply by email, star/archive/mark spam, add internal notes and export CSV. Both emails are
+templates editable in the admin with `{{name}}`, `{{company}}`, `{{details}}`… placeholders and a live preview.
+
+## Site settings
+
+`setting: site` holds the footer heading/description, copyright line (`{year}`), credit name/link/badge,
+logo override and social links. The website reads `GET /api/public/site`.
 
 ## Image optimisation
 
