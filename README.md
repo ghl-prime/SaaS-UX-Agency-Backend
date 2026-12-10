@@ -1,6 +1,6 @@
 # saasX-backend
 
-API for the SaaX Admin Portal: auth & team (roles, invites, password reset), email (SMTP), **Projects**, **SEO**, the **Media Library** and **Page Image Management**.
+API for the SaaSX Admin Portal: auth & team (roles, invites, password reset), email (SMTP), **Projects**, **SEO**, the **Media Library** and **Page Image Management**.
 Node.js · TypeScript · Express 5 · MongoDB/Mongoose.
 
 **Uploaded images are stored as local files in the frontend's `Saas/public/uploads/<folder>/`**, not in

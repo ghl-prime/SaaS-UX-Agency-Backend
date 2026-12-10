@@ -17,7 +17,7 @@ const schema = z.object({
   IMAGE_QUALITY: z.coerce.number().int().min(1).max(100).default(90),
   ADMIN_EMAIL: z.string().email().optional(),
   ADMIN_PASSWORD: z.string().min(8).optional(),
-  ADMIN_NAME: z.string().default('SaaX Admin'),
+  ADMIN_NAME: z.string().default('SaaSX Admin'),
   /** Optional comma-separated DNS servers for mongodb+srv lookups, e.g. 1.1.1.1,8.8.8.8 */
   DNS_SERVERS: z.string().default(''),
   /** Public URL of the Next.js app. Used for links in emails (invites, password resets). */

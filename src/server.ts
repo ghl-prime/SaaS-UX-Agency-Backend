@@ -13,7 +13,7 @@ async function main() {
   if (synced.added || synced.removed) console.log(`Website images synced: ${synced.added} added, ${synced.removed} removed`);
 
   const server = createApp().listen(env.PORT, () => {
-    console.log(`SaaX API listening on http://localhost:${env.PORT}`);
+    console.log(`SaaSX API listening on http://localhost:${env.PORT}`);
     console.log(`Uploads are written to ${env.uploadRoot}`);
   });
 

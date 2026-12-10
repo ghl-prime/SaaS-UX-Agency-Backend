@@ -10,7 +10,7 @@ export const SEO_PAGES = [
     label: 'Home',
     path: '/',
     defaults: {
-      title: 'SaaX — Design Meets Business',
+      title: 'SaaSX — Design Meets Business',
       description: 'We design intuitive digital products, clear interfaces, and consistent user journeys.',
     },
   },
@@ -18,15 +18,15 @@ export const SEO_PAGES = [
     key: 'works',
     label: 'Our Work',
     path: '/works',
-    defaults: { title: 'Our Work — SaaX', description: 'Explore our approach to user journeys, product interfaces, and design systems.' },
+    defaults: { title: 'Our Work — SaaSX', description: 'Explore our approach to user journeys, product interfaces, and design systems.' },
   },
   {
     key: 'about',
     label: 'About Us',
     path: '/about',
     defaults: {
-      title: 'About Us — SaaX',
-      description: 'SaaX designs intuitive, engaging, and user-friendly digital experiences that balance user needs with business goals.',
+      title: 'About Us — SaaSX',
+      description: 'SaaSX designs intuitive, engaging, and user-friendly digital experiences that balance user needs with business goals.',
     },
   },
   {
@@ -34,7 +34,7 @@ export const SEO_PAGES = [
     label: 'Contact',
     path: '/contact',
     defaults: {
-      title: 'Contact — SaaX',
+      title: 'Contact — SaaSX',
       description: 'Tell us what isn’t working or what you want to build, and we’ll prepare for a meaningful first conversation.',
     },
   },
@@ -43,7 +43,7 @@ export const SEO_PAGES = [
     label: 'Book a Schedule',
     path: '/book',
     defaults: {
-      title: 'Book a Schedule — SaaX',
+      title: 'Book a Schedule — SaaSX',
       description: 'Pick a time that suits you for a first conversation about your product, your goals, and what needs to happen next.',
     },
   },
@@ -51,13 +51,13 @@ export const SEO_PAGES = [
     key: 'privacy',
     label: 'Privacy Policy',
     path: '/privacy-policy',
-    defaults: { title: 'Privacy Policy — SaaX', description: 'How SaaSX collects, uses, and protects the information you share with us.' },
+    defaults: { title: 'Privacy Policy — SaaSX', description: 'How SaaSX collects, uses, and protects the information you share with us.' },
   },
   {
     key: 'terms',
     label: 'Terms & Conditions',
     path: '/terms',
-    defaults: { title: 'Terms & Conditions — SaaX', description: 'The terms that apply when you use the SaaSX website and our design services.' },
+    defaults: { title: 'Terms & Conditions — SaaSX', description: 'The terms that apply when you use the SaaSX website and our design services.' },
   },
 ] as const;
 
@@ -70,9 +70,9 @@ export const ORGANIZATION_TYPES = ['Organization', 'ProfessionalService', 'Local
 export const SEO_KEYS = ['global', ...SEO_PAGES.map((p) => p.key)] as const;
 
 export const GLOBAL_SEO_DEFAULTS = {
-  siteName: 'SaaX',
+  siteName: 'SaaSX',
   siteUrl: 'http://localhost:3000',
-  titleTemplate: '%s — SaaX',
+  titleTemplate: '%s — SaaSX',
   description: 'We design intuitive digital products, clear interfaces, and consistent user journeys.',
   twitterHandle: '',
   allowIndexing: true,
