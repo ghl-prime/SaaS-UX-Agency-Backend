@@ -30,7 +30,7 @@ function serialize(s: (SmtpSettings & { updatedAt?: Date }) | null) {
     secure: s?.secure ?? true,
     user: s?.user ?? '',
     hasPassword: Boolean(s?.passEncrypted && decryptSecret(s.passEncrypted)),
-    fromName: s?.fromName ?? 'SaaX',
+    fromName: s?.fromName ?? 'SaaSX',
     fromEmail: s?.fromEmail ?? '',
     replyTo: s?.replyTo ?? '',
     updatedAt: s?.updatedAt ?? null,
