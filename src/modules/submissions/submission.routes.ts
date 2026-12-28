@@ -12,8 +12,11 @@ import {
   DEFAULT_TEMPLATES,
   FORMS_SETTING,
   loadFormSettings,
+  loadFormsStatus,
   newWebhookId,
   PLACEHOLDERS,
+  recordDeliveries,
+  recordTeamTest,
   webhookSecret,
   type FormSettings,
   type WebhookConfig,
@@ -103,12 +106,16 @@ function serialize(s: SubmissionRecord) {
   };
 }
 
-function serializeSettings(s: Awaited<ReturnType<typeof loadFormSettings>>) {
+async function serializeSettings(s: Awaited<ReturnType<typeof loadFormSettings>>) {
+  const status = await loadFormsStatus();
   return {
     notifications: s.notifications,
     autoReply: s.autoReply,
     templates: s.templates,
-    webhooks: s.webhooks.map(({ secretEncrypted, ...w }) => ({ ...w, hasSecret: Boolean(webhookSecret({ ...w, secretEncrypted })) })),
+    webhooks: s.webhooks.map(({ secretEncrypted, ...w }) => ({ ...w, hasSecret: Boolean(webhookSecret({ ...w, secretEncrypted })), lastDelivery: status.webhooks?.[w.id] ?? null })),
+    lastTeamTest: status.teamTest ?? null,
+    /** What a webhook receives, built by the same code that sends it. */
+    samplePayload: webhookPayload(SAMPLE_SUBMISSION),
     updatedAt: s.updatedAt ?? null,
     placeholders: PLACEHOLDERS,
     defaults: DEFAULT_TEMPLATES,
@@ -205,29 +212,52 @@ const webhookBody = z.object({
   secret: z.string().max(200).optional(),
 });
 
+/** Send only the part that changed: each Settings tab saves its own, the rest is kept. */
 const settingsBody = z.object({
-  notifications: z.object({ enabled: z.boolean(), to: emailList, cc: emailList, bcc: emailList }),
-  autoReply: z.object({ enabled: z.boolean() }),
-  templates: z.object({ admin: templateBody, customer: templateBody }),
-  webhooks: z.array(webhookBody).max(10),
+  notifications: z.object({ enabled: z.boolean(), to: emailList, cc: emailList, bcc: emailList }).partial().optional(),
+  autoReply: z.object({ enabled: z.boolean() }).optional(),
+  templates: z.object({ admin: templateBody, customer: templateBody }).partial().optional(),
+  webhooks: z.array(webhookBody).max(10).optional(),
 });
 
 submissionRouter.get('/settings', async (_req, res) => {
-  res.json({ item: serializeSettings(await loadFormSettings()), mailConfigured: await isMailConfigured() });
+  res.json({ item: await serializeSettings(await loadFormSettings()), mailConfigured: await isMailConfigured() });
 });
 
 submissionRouter.put('/settings', async (req, res) => {
   const body = validate(settingsBody, req.body);
-  if (body.notifications.enabled && !body.notifications.to.length) throw ApiError.badRequest('Add at least one recipient, or turn admin notifications off');
-  const existing = await loadFormSettings();
-  const webhooks: WebhookConfig[] = body.webhooks.map((w) => {
+  const { updatedAt: _updatedAt, ...existing } = await loadFormSettings();
+  void _updatedAt;
+  const notifications = { ...existing.notifications, ...body.notifications };
+  if (body.notifications && notifications.enabled && !notifications.to.length) throw ApiError.badRequest('Add at least one recipient, or turn team notifications off');
+  const webhooks: WebhookConfig[] | undefined = body.webhooks?.map((w) => {
     const prev = existing.webhooks.find((p) => p.id === w.id);
     const secretEncrypted = w.secret === undefined ? prev?.secretEncrypted : w.secret ? encryptSecret(w.secret) : undefined;
     return { id: prev?.id ?? newWebhookId(), name: w.name, url: w.url, enabled: w.enabled, secretEncrypted };
   });
-  const next: FormSettings = { notifications: body.notifications, autoReply: body.autoReply, templates: body.templates, webhooks };
+  const next: FormSettings = {
+    notifications,
+    autoReply: body.autoReply ?? existing.autoReply,
+    templates: { ...existing.templates, ...body.templates },
+    webhooks: webhooks ?? existing.webhooks,
+  };
   await putSetting(FORMS_SETTING, next, req.admin?._id);
-  res.json({ item: serializeSettings({ ...next, updatedAt: new Date() }) });
+  res.json({ item: await serializeSettings({ ...next, updatedAt: new Date() }) });
+});
+
+/** Sends the saved team email to the saved recipients, with sample data. */
+submissionRouter.post('/settings/test-team', async (_req, res) => {
+  const { notifications: n, templates } = await loadFormSettings();
+  if (!n.to.length) throw ApiError.badRequest('Add and save at least one recipient first');
+  const r = renderTemplate(templates.admin, SAMPLE_SUBMISSION, await siteInfo());
+  try {
+    await sendMail({ to: n.to, cc: n.cc, bcc: n.bcc, ...r, subject: `[Test] ${r.subject}` });
+  } catch (err) {
+    await recordTeamTest(false, (err as Error).message);
+    throw err;
+  }
+  await recordTeamTest(true);
+  res.json({ ok: true, to: [...n.to, ...n.cc, ...n.bcc] });
 });
 
 submissionRouter.post('/settings/preview', async (req, res) => {
@@ -249,7 +279,9 @@ submissionRouter.post('/settings/test-webhook', async (req, res) => {
   const saved = body.id ? (await loadFormSettings()).webhooks.find((w) => w.id === body.id) : undefined;
   const secret = body.secret === undefined ? (saved ? webhookSecret(saved) : null) : body.secret || null;
   const payload = webhookPayload({ ...SAMPLE_SUBMISSION, id: 'test' }, 'submission.test');
-  res.json({ result: await sendWebhook({ id: body.id ?? 'test', name: body.name, url: body.url, secret }, payload) });
+  const result = await sendWebhook({ id: saved?.id ?? 'test', name: body.name, url: body.url, secret }, payload);
+  if (saved) await recordDeliveries([result], true);
+  res.json({ result });
 });
 
 // ───────── One submission ─────────

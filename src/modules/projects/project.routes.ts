@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { ApiError } from '../../utils/ApiError.js';
 import { slugify } from '../../utils/slugify.js';
 import { validate } from '../../utils/validate.js';
+import { keptOriginals, replaceImages } from '../content/content-images.js';
+import { PROJECT_IMAGE_FIELD, projectImages } from './project-images.js';
 import { PROJECT_FILTERS, PROJECT_STATUSES, ProjectModel, type ProjectRecord } from './project.model.js';
 
 const str = (max: number) => z.string().trim().max(max);
@@ -76,9 +78,10 @@ function assertPublishable(p: Partial<ProjectBody>) {
 }
 
 export function serializeProject(p: ProjectRecord) {
-  const { _id, __v, updatedBy, ...rest } = p as ProjectRecord & { __v?: number };
+  const { _id, __v, updatedBy, originalImages, ...rest } = p as ProjectRecord & { __v?: number };
   void __v;
   void updatedBy;
+  void originalImages;
   return { id: String(_id), ...rest, overview: { ...rest.overview, gallery: rest.overview?.gallery?.src ? rest.overview.gallery : null } };
 }
 
@@ -165,7 +168,10 @@ projectRouter.put('/:id', async (req, res) => {
   assertPublishable(body);
   if (await ProjectModel.exists({ slug: body.slug, _id: { $ne: req.params.id } })) throw ApiError.conflict('Another project already uses that URL slug');
 
-  const doc = await ProjectModel.findByIdAndUpdate(req.params.id, { ...body, updatedBy: req.admin?._id }, { new: true, runValidators: true }).lean<ProjectRecord>();
+  const before = await ProjectModel.findById(req.params.id).lean<ProjectRecord>();
+  if (!before) throw ApiError.notFound('Project not found');
+  const originalImages = keptOriginals(projectImages, before, body as unknown as ProjectRecord);
+  const doc = await ProjectModel.findByIdAndUpdate(before._id, { ...body, originalImages, updatedBy: req.admin?._id }, { returnDocument: 'after', runValidators: true }).lean<ProjectRecord>();
   if (!doc) throw ApiError.notFound('Project not found');
   res.json({ item: serializeProject(doc) });
 });
@@ -184,6 +190,24 @@ projectRouter.patch('/:id', async (req, res) => {
   doc.updatedBy = req.admin?._id ?? null;
   await doc.save();
   res.json({ item: serializeProject(doc.toObject() as ProjectRecord) });
+});
+
+/** Replaces (or, with `url: null`, restores) single images without touching the rest of the project. */
+projectRouter.patch('/:id/images', async (req, res) => {
+  if (!isValidObjectId(req.params.id)) throw ApiError.badRequest('Invalid id');
+  const { changes } = validate(
+    z.object({
+      changes: z
+        .array(z.object({ field: z.string().regex(PROJECT_IMAGE_FIELD, 'Unknown image'), url: url.min(1).nullable(), alt: str(300).optional() }))
+        .min(1)
+        .max(30),
+    }),
+    req.body,
+  );
+  const project = await ProjectModel.findById(req.params.id).lean<ProjectRecord>();
+  if (!project) throw ApiError.notFound('Project not found');
+  await replaceImages(projectImages, ProjectModel, project, changes, req.admin?._id);
+  res.json({ ok: true, count: changes.length });
 });
 
 projectRouter.post('/reorder', async (req, res) => {

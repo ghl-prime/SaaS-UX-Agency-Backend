@@ -13,12 +13,12 @@ image slot uses which file.
 cp .env.example .env     # then set MONGODB_URI, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD
 npm install
 npm run seed             # page folders, SEO defaults, projects + the developer account from .env
-npm run dev              # http://localhost:5000
+npm run dev              # http://localhost:5001
 ```
 
-Run the frontend (`../Saas`, `npm run dev`) and sign in at <http://localhost:3000/admin>.
+Run the frontend (`../Saas`, `npm run dev`) and sign in at <http://localhost:3001/admin>.
 The frontend proxies `/api/*` to this server (set `BACKEND_URL` in the frontend env if it isn't on
-`http://localhost:5000`).
+`http://localhost:5001`).
 
 `npm run seed` is safe to re-run: it resets the admin password to `ADMIN_PASSWORD`.
 
@@ -33,7 +33,7 @@ The frontend proxies `/api/*` to this server (set `BACKEND_URL` in the frontend 
 
 | Role | Access |
 | --- | --- |
-| **Developer** | Everything, including Email (SMTP) settings and managing other developers |
+| **Developer** | Everything, including the mail server settings and managing other developers |
 | **Admin** | Only the areas granted: `projects`, `media`, `pageImages`, `seo`, `submissions`, `site`, `users` (team) |
 
 Admins with `users` can invite/manage admins but can't grant access they don't have. There's always at least
@@ -41,7 +41,7 @@ one active developer. Old roles migrate automatically (`owner` → developer, `e
 
 ## Email
 
-Set up in **Admin → Email (SMTP)** by a developer (Gmail: `smtp.gmail.com:465` + a Google *App Password*).
+Set up in **Admin → Settings → Mail server** by a developer (Gmail: `smtp.gmail.com:465` + a Google *App Password*).
 The app password is stored AES-256-GCM encrypted. Without SMTP, invites and reset links are shown in the
 admin to share manually; in development, forgot-password links are also printed to the server console.
 
@@ -62,7 +62,7 @@ rewrites project/SEO URLs that use it; deleting an image a project uses is block
 The website contact form posts to `POST /api/public/submissions` (rate-limited, with a honeypot field that
 files bots under *Spam*). Each submission is stored in `submissions`, then — after the response — the server:
 
-- emails the team (To / CC / BCC from **Admin → Form settings**, reply-to = the visitor),
+- emails the team (To / CC / BCC from **Admin → Settings → Lead alerts**, reply-to = the visitor),
 - sends the visitor an auto-reply,
 - POSTs JSON to every active webhook, signed with `X-SaaSX-Signature: sha256=<HMAC of the body>` when a
   secret is set (secrets are stored encrypted like the SMTP password).
@@ -75,6 +75,13 @@ templates editable in the admin with `{{name}}`, `{{company}}`, `{{details}}`…
 
 `setting: site` holds the footer heading/description, copyright line (`{year}`), credit name/link/badge,
 logo override and social links. The website reads `GET /api/public/site`.
+
+## Visitors
+
+Self-hosted visit statistics (no cookies, no third parties, IP addresses always masked). The website reports
+page views to `/api/public/visitors/track`; settings (on/off, exclusions, how long data is kept) are in
+Admin → Visitors → Settings. Set the same `TRACKING_SECRET` (16+ characters) here and in the frontend so only
+the website can report visits. Cities and countries need the site behind Cloudflare or Vercel.
 
 ## Image optimisation
 
@@ -118,6 +125,10 @@ All admin routes need the `saasx_admin` httpOnly cookie (set by login) or `Autho
 | GET/PUT/PATCH/DELETE | `/api/projects/:id` | Get / save / toggle status·featured / delete |
 | POST | `/api/projects/:id/duplicate` · `/api/projects/reorder` | Duplicate / save order |
 | GET · PUT | `/api/seo` · `/api/seo/:key` | SEO for `global`, `home`, `works`, `about`, `contact` — `seo` |
+| | `/api/services` | Services manager: list, create, edit, duplicate, reorder, delete — `services` |
+| GET | `/api/visitors/overview` · `live` · `map` · `ai` · `leads` · `sessions` · `sessions/:id` · `export` | Visit statistics — `visitors` |
+| GET/PATCH | `/api/visitors/settings` | Tracking settings — `visitors` |
+| POST | `/api/public/visitors/track` | Page views from the website (needs `TRACKING_SECRET` when set) |
 | GET | `/api/public/projects` · `/api/public/seo` | Public data for the website |
 | GET/POST | `/api/folders` | List (with counts) / create |
 | PATCH/DELETE | `/api/folders/:id` | Rename / delete (images move to Uncategorized; page folders can't be deleted) |

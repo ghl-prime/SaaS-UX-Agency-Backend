@@ -4,7 +4,7 @@ import { ApiError } from '../../utils/ApiError.js';
 import { validate } from '../../utils/validate.js';
 import { SMTP_SETTING, sendWith, type SmtpSettings } from '../mail/mailer.js';
 import { testEmail } from '../mail/templates.js';
-import { decryptSecret, encryptSecret, getSetting, putSetting } from './setting.model.js';
+import { decryptSecret, encryptSecret, getSetting, patchSetting, putSetting } from './setting.model.js';
 
 /** Developer-only (mounted behind `requireDeveloper`). */
 export const settingsRouter = Router();
@@ -22,6 +22,16 @@ const smtpBody = z.object({
   replyTo: z.union([z.string().trim().toLowerCase().email(), z.literal('')]).default(''),
 });
 
+/** Result of the last test, kept apart from the settings so saving never wipes it. */
+const SMTP_STATUS = 'smtpStatus';
+interface LastTest {
+  at: Date;
+  ok: boolean;
+  to: string;
+  error: string;
+}
+const lastTest = async () => (await getSetting<{ lastTest?: LastTest }>(SMTP_STATUS))?.lastTest ?? null;
+
 function serialize(s: (SmtpSettings & { updatedAt?: Date }) | null) {
   return {
     enabled: s?.enabled ?? false,
@@ -38,7 +48,8 @@ function serialize(s: (SmtpSettings & { updatedAt?: Date }) | null) {
 }
 
 settingsRouter.get('/smtp', async (_req, res) => {
-  res.json({ item: serialize(await getSetting<SmtpSettings>(SMTP_SETTING)) });
+  const [settings, test] = await Promise.all([getSetting<SmtpSettings>(SMTP_SETTING), lastTest()]);
+  res.json({ item: { ...serialize(settings), lastTest: test } });
 });
 
 settingsRouter.put('/smtp', async (req, res) => {
@@ -53,7 +64,8 @@ settingsRouter.put('/smtp', async (req, res) => {
     port: body.port,
     secure: body.secure,
     user: body.user,
-    passEncrypted: newPass ? encryptSecret(newPass) : existing?.passEncrypted,
+    // A saved password is only kept for the server it was entered for.
+    passEncrypted: newPass ? encryptSecret(newPass) : existing?.host === body.host ? existing.passEncrypted : undefined,
     fromName: body.fromName,
     fromEmail: body.fromEmail,
     replyTo: body.replyTo,
@@ -62,7 +74,7 @@ settingsRouter.put('/smtp', async (req, res) => {
     throw ApiError.badRequest('Enter the SMTP app password');
   }
   await putSetting(SMTP_SETTING, next, req.admin?._id);
-  res.json({ item: serialize({ ...next, updatedAt: new Date() }) });
+  res.json({ item: { ...serialize({ ...next, updatedAt: new Date() }), lastTest: await lastTest() } });
 });
 
 const testBody = z.object({
@@ -78,14 +90,22 @@ settingsRouter.post('/smtp/test', async (req, res) => {
   if (!cfg?.host || !cfg.fromEmail) throw ApiError.badRequest('Fill in the SMTP host and From email first');
 
   const typedPass = settings?.password?.replace(/\s+/g, '');
-  const pass = typedPass || decryptSecret(saved?.passEncrypted) || '';
+  // Never send the saved password to a different server.
+  const pass = typedPass || (saved?.host === cfg.host ? decryptSecret(saved.passEncrypted) : null) || '';
   if (cfg.user && !pass) throw ApiError.badRequest('Enter the SMTP app password');
 
   const recipient = to ?? req.admin!.email;
-  await sendWith(
-    { enabled: true, host: cfg.host, port: cfg.port ?? 465, secure: cfg.secure ?? true, user: cfg.user ?? '', fromName: cfg.fromName ?? '', fromEmail: cfg.fromEmail, replyTo: cfg.replyTo },
-    pass,
-    testEmail({ to: recipient, name: req.admin!.name }),
-  );
+  const record = (ok: boolean, error = '') => patchSetting(SMTP_STATUS, { lastTest: { at: new Date(), ok, to: recipient, error } });
+  try {
+    await sendWith(
+      { enabled: true, host: cfg.host, port: cfg.port ?? 465, secure: cfg.secure ?? true, user: cfg.user ?? '', fromName: cfg.fromName ?? '', fromEmail: cfg.fromEmail, replyTo: cfg.replyTo },
+      pass,
+      testEmail({ to: recipient, name: req.admin!.name }),
+    );
+  } catch (err) {
+    await record(false, (err as Error).message);
+    throw err;
+  }
+  await record(true);
   res.json({ ok: true, to: recipient });
 });

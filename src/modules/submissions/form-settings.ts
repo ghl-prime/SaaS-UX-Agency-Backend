@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { decryptSecret, getSetting } from '../settings/setting.model.js';
+import { decryptSecret, getSetting, patchSetting } from '../settings/setting.model.js';
 
 export const FORMS_SETTING = 'forms';
 
@@ -86,4 +86,39 @@ export function webhookSecret(w: WebhookConfig): string | null {
 
 export function newWebhookId(): string {
   return crypto.randomUUID();
+}
+
+// ───────── Last results, shown in Settings ─────────
+
+/** Kept apart from the settings themselves, so saving a form never wipes them. */
+const FORMS_STATUS = 'formsStatus';
+
+export interface LastDelivery {
+  at: Date;
+  ok: boolean;
+  statusCode?: number;
+  error: string;
+  /** true = "Send test", false = a real submission. */
+  test: boolean;
+}
+
+export interface FormsStatus {
+  teamTest?: { at: Date; ok: boolean; error: string };
+  webhooks?: Record<string, LastDelivery>;
+}
+
+export async function loadFormsStatus(): Promise<FormsStatus> {
+  return (await getSetting<FormsStatus>(FORMS_STATUS)) ?? {};
+}
+
+export const recordTeamTest = (ok: boolean, error = '') => patchSetting(FORMS_STATUS, { teamTest: { at: new Date(), ok, error } });
+
+/** Never throws: a delivery must not fail because its log line could not be saved. */
+export async function recordDeliveries(results: { webhookId: string; ok: boolean; statusCode?: number; error: string; at: Date }[], test: boolean) {
+  const safe = results.filter((r) => /^[\w-]{1,64}$/.test(r.webhookId));
+  if (!safe.length) return;
+  await patchSetting(
+    FORMS_STATUS,
+    Object.fromEntries(safe.map((r) => [`webhooks.${r.webhookId}`, { at: r.at, ok: r.ok, ...(r.statusCode ? { statusCode: r.statusCode } : {}), error: r.error, test } satisfies LastDelivery])),
+  ).catch((err) => console.error('[submissions] could not save webhook status', err));
 }

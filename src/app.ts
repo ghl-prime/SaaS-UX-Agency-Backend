@@ -11,13 +11,18 @@ import { errorHandler, notFoundHandler } from './middleware/error.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { folderRouter } from './modules/media/folder.routes.js';
 import { mediaRouter } from './modules/media/media.routes.js';
+import { notFoundRouter, publicNotFoundRouter } from './modules/not-found/not-found.routes.js';
 import { pageImageRouter, publicPageImageRouter } from './modules/page-images/page-image.routes.js';
 import { projectRouter, publicProjectRouter } from './modules/projects/project.routes.js';
+import { publicRedirectRouter, redirectRouter } from './modules/redirects/redirect.routes.js';
 import { publicSeoRouter, seoRouter } from './modules/seo/seo.routes.js';
+import { publicServiceRouter, serviceRouter } from './modules/services/service.routes.js';
 import { settingsRouter } from './modules/settings/settings.routes.js';
 import { publicSiteRouter, siteRouter } from './modules/site/site.routes.js';
 import { publicSubmissionRouter, submissionRouter } from './modules/submissions/submission.routes.js';
 import { usersRouter } from './modules/users/users.routes.js';
+import { publicVisitorRouter } from './modules/visitors/track.routes.js';
+import { visitorRouter } from './modules/visitors/visitors.routes.js';
 
 export function createApp() {
   const app = express();
@@ -39,9 +44,13 @@ export function createApp() {
   // Public (website) endpoints
   api.use('/public/page-images', publicPageImageRouter);
   api.use('/public/projects', publicProjectRouter);
+  api.use('/public/redirects', publicRedirectRouter);
+  api.use('/public/not-found', publicNotFoundRouter);
   api.use('/public/seo', publicSeoRouter);
+  api.use('/public/services', publicServiceRouter);
   api.use('/public/site', publicSiteRouter);
   api.use('/public/submissions', publicSubmissionRouter);
+  api.use('/public/visitors', publicVisitorRouter);
 
   // Auth (login, password reset, invitations, own account)
   api.use('/auth', authRouter);
@@ -60,7 +69,11 @@ export function createApp() {
   admin.use('/page-images', permit({ read: ['pageImages', 'media'], write: ['pageImages'] }));
   admin.use('/page-images', pageImageRouter);
   admin.use('/projects', requirePermission('projects'), projectRouter);
+  admin.use('/services', requirePermission('services'), serviceRouter);
   admin.use('/seo', requirePermission('seo'), seoRouter);
+  admin.use('/redirects', requirePermission('redirects'), redirectRouter);
+  admin.use('/not-found-logs', requirePermission('notFound'), notFoundRouter);
+  admin.use('/visitors', requirePermission('visitors'), visitorRouter);
   admin.use('/submissions', requirePermission('submissions'), submissionRouter);
   admin.use('/site-settings', requirePermission('site'), siteRouter);
   admin.use('/users', requirePermission('users'), usersRouter);
