@@ -23,6 +23,12 @@ export async function putSetting(key: string, value: object, updatedBy?: unknown
   await SettingModel.updateOne({ key }, { $set: { value, updatedBy } }, { upsert: true });
 }
 
+/** Changes single fields of a setting (dot paths inside `value`) without touching the rest. */
+export async function patchSetting(key: string, fields: Record<string, unknown>) {
+  const $set = Object.fromEntries(Object.entries(fields).map(([path, v]) => [`value.${path}`, v]));
+  await SettingModel.updateOne({ key }, { $set }, { upsert: true, setDefaultsOnInsert: false });
+}
+
 // ───────── Secret encryption (AES-256-GCM) ─────────
 
 const KEY = crypto.createHash('sha256').update(env.SETTINGS_SECRET ?? `settings:${env.JWT_SECRET}`).digest();

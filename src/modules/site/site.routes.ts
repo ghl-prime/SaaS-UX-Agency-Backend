@@ -29,7 +29,7 @@ export const DEFAULT_SITE: SiteSettings = {
   footer: {
     heading: 'Complex products. Clear experiences.',
     description: 'We design intuitive digital products, clear interfaces, and consistent user journeys that help people get more from the products they use.',
-    copyright: 'Copyright © {year} SaaSX',
+    copyright: 'Copyright © SaaSX',
     creditPrefix: 'Another Concern By',
   },
   credit: { label: 'Octopi Digital LLC', url: '', logo: '', showBadge: true },

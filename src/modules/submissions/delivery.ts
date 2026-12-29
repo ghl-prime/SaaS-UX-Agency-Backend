@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { trySendMail } from '../mail/mailer.js';
 import { siteInfo, renderTemplate, type SubmissionLike } from './form-mail.js';
-import { loadFormSettings, webhookSecret, type FormSettings, type WebhookConfig } from './form-settings.js';
+import { loadFormSettings, recordDeliveries, webhookSecret, type FormSettings, type WebhookConfig } from './form-settings.js';
 import { SubmissionModel, type SubmissionRecord } from './submission.model.js';
 
 export interface WebhookResult {
@@ -108,6 +108,7 @@ export async function deliver(id: string, targets: DeliveryTarget[] = ['admin', 
     if (admin) set['deliveries.adminEmail'] = admin;
     if (customer) set['deliveries.autoReply'] = customer;
     if (hooks) set['deliveries.webhooks'] = hooks;
+    if (hooks) await recordDeliveries(hooks, false);
     await SubmissionModel.updateOne({ _id: id }, { $set: set });
   } catch (err) {
     console.error('[submissions] delivery failed', err);

@@ -73,6 +73,8 @@ const projectSchema = new Schema(
       ogImage: { type: String, default: '' },
       noindex: { type: Boolean, default: false },
     },
+    /** `{ [field]: { src, alt } }`: images as they were before Page Images replaced them, for "Restore". */
+    originalImages: { type: Schema.Types.Mixed, default: undefined },
     updatedBy: { type: Schema.Types.ObjectId, ref: 'Admin' },
   },
   { timestamps: true, minimize: false },

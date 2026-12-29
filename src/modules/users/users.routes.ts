@@ -133,6 +133,7 @@ usersRouter.post('/', async (req, res) => {
 // ───────── Update role / permissions / status / name ─────────
 
 const updateBody = z.object({
+  email: z.string().trim().toLowerCase().email('Enter a valid email').max(200).optional(),
   name: z.string().trim().min(1).max(80).optional(),
   role: z.enum(ROLES).optional(),
   permissions: permissions.optional(),
@@ -152,6 +153,10 @@ usersRouter.patch('/:id', async (req, res) => {
   assertCanGrant(actor, nextRole, body.permissions);
   if ((body.role && body.role !== 'developer') || body.status === 'disabled') await assertNotLastDeveloper(target);
 
+  if (body.email && body.email !== target.email) {
+    if (await AdminModel.exists({ email: body.email, _id: { $ne: target._id } })) throw ApiError.conflict('Someone with that email is already on the team');
+    target.email = body.email;
+  }
   if (body.name !== undefined) target.name = body.name;
   if (body.role) target.role = body.role;
   if (body.permissions) target.permissions = [...new Set(body.permissions)];

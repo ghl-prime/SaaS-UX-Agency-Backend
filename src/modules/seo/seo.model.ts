@@ -2,7 +2,8 @@ import { Schema, model, type InferSchemaType } from 'mongoose';
 
 /**
  * SEO for the website's fixed pages, plus site-wide defaults under key `global`.
- * Case studies keep their SEO on the project document.
+ * Case studies keep their SEO on the project document. Service pages have a record here too,
+ * under the service's `seoKey`; their address and name come from the service.
  */
 export const SEO_PAGES = [
   {
@@ -12,6 +13,16 @@ export const SEO_PAGES = [
     defaults: {
       title: 'SaaSX — Design Meets Business',
       description: 'We design intuitive digital products, clear interfaces, and consistent user journeys.',
+    },
+  },
+  {
+    key: 'services',
+    label: 'Services',
+    path: '/services',
+    defaults: {
+      title: 'UX/UI & Product Design Services for SaaS — SaaSX',
+      description:
+        'UI/UX and product design for B2B SaaS and AI software: investor-ready MVPs, onboarding flows, dashboards, and developer-ready Figma design systems.',
     },
   },
   {
@@ -27,6 +38,16 @@ export const SEO_PAGES = [
     defaults: {
       title: 'About Us — SaaSX',
       description: 'SaaSX designs intuitive, engaging, and user-friendly digital experiences that balance user needs with business goals.',
+    },
+  },
+  {
+    key: 'team',
+    label: 'Our Team',
+    path: '/team',
+    defaults: {
+      title: 'Our Team — SaaSX',
+      description:
+        'Meet the SaaSX team: creative thinkers and problem-solvers in SaaS product design, UI/UX design, user research, and digital experiences.',
     },
   },
   {
@@ -67,11 +88,9 @@ export const PAGE_SCHEMA_TYPES = ['WebPage', 'AboutPage', 'ContactPage', 'Collec
 export const DEFAULT_SCHEMA_TYPE: Record<string, (typeof PAGE_SCHEMA_TYPES)[number]> = { works: 'CollectionPage', about: 'AboutPage', contact: 'ContactPage' };
 export const ORGANIZATION_TYPES = ['Organization', 'ProfessionalService', 'LocalBusiness', 'Corporation', 'Person'] as const;
 
-export const SEO_KEYS = ['global', ...SEO_PAGES.map((p) => p.key)] as const;
-
 export const GLOBAL_SEO_DEFAULTS = {
   siteName: 'SaaSX',
-  siteUrl: 'http://localhost:3000',
+  siteUrl: 'http://localhost:3001',
   titleTemplate: '%s — SaaSX',
   description: 'We design intuitive digital products, clear interfaces, and consistent user journeys.',
   twitterHandle: '',
@@ -91,16 +110,33 @@ export const GLOBAL_SEO_DEFAULTS = {
     priceRange: '',
     address: { street: '', city: '', region: '', postalCode: '', country: '' },
     sameAs: [] as string[],
+    /** Representative photo of the business. */
+    image: '',
+    latitude: '',
+    longitude: '',
+    areaServed: [] as string[],
+    openingHours: [] as { days: string[]; opens: string; closes: string }[],
   },
   schema: { organization: true, website: true, breadcrumbs: true, custom: '' },
   verification: { google: '', bing: '', yandex: '', pinterest: '', facebook: '' },
   analytics: { gaId: '', gtmId: '' },
-  robots: { disallow: ['/admin', '/thank-you'], maxImagePreview: 'large' },
+  robots: { disallow: ['/admin', '/thank-you'], maxImagePreview: 'large', extra: '' },
+  /** Paths left out of sitemap.xml; `*` is a wildcard. */
+  sitemap: { exclusions: [] as string[] },
 };
+
+export const TWITTER_CARDS = ['', 'summary', 'summary_large_image'] as const;
+export const SITEMAP_FREQUENCIES = ['', 'always', 'hourly', 'daily', 'weekly', 'monthly', 'yearly', 'never'] as const;
+export const WEEK_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
+/** How custom JSON-LD combines with the generated blocks. `add` is how the site has always worked. */
+export const SCHEMA_STRATEGIES = ['add', 'merge', 'replace'] as const;
+
+/** Record key of a page that is not in SEO_PAGES: /thank-you → `thank-you`, /a/b → `a--b`. */
+export const keyForRoute = (route: string) => route.replace(/^\/+|\/+$/g, '').replace(/\//g, '--');
 
 const seoSchema = new Schema(
   {
-    key: { type: String, required: true, unique: true, enum: SEO_KEYS },
+    key: { type: String, required: true, unique: true },
     // Page fields
     title: { type: String, default: '' },
     description: { type: String, default: '' },
@@ -116,6 +152,23 @@ const seoSchema = new Schema(
     jsonLd: { type: String, default: '' },
     /** Shorter name used in breadcrumbs. */
     breadcrumb: { type: String, default: '' },
+    focusKeyword: { type: String, default: '' },
+    /** '' = site default. */
+    maxImagePreview: { type: String, default: '' },
+    twitterCard: { type: String, enum: TWITTER_CARDS, default: '' },
+    schemaEnabled: { type: Boolean, default: true },
+    /** '' = decided by whether `jsonLd` is filled in (records saved before this field existed). */
+    schemaMode: { type: String, enum: ['', 'auto', 'custom'], default: '' },
+    /** Generated block key → on/off; a missing key follows the site default. */
+    schemaTypes: { type: Schema.Types.Mixed, default: undefined },
+    schemaCustomStrategy: { type: String, enum: SCHEMA_STRATEGIES, default: 'add' },
+    sitemapInclude: { type: Boolean, default: true },
+    sitemapPriority: { type: Number, default: null },
+    sitemapChangefreq: { type: String, enum: SITEMAP_FREQUENCIES, default: '' },
+    // Pages added by route sync (the built-in ones are described by SEO_PAGES)
+    route: { type: String, default: '' },
+    label: { type: String, default: '' },
+    isActive: { type: Boolean, default: true },
     // Global-only fields
     siteName: { type: String, default: '' },
     siteUrl: { type: String, default: '' },
@@ -129,6 +182,7 @@ const seoSchema = new Schema(
     verification: { type: Schema.Types.Mixed, default: undefined },
     analytics: { type: Schema.Types.Mixed, default: undefined },
     robots: { type: Schema.Types.Mixed, default: undefined },
+    sitemap: { type: Schema.Types.Mixed, default: undefined },
     updatedBy: { type: Schema.Types.ObjectId, ref: 'Admin' },
   },
   { timestamps: true, minimize: false },
@@ -137,10 +191,11 @@ const seoSchema = new Schema(
 export type SeoRecord = InferSchemaType<typeof seoSchema>;
 export const SeoModel = model('Seo', seoSchema);
 
-/** Creates missing SEO records with the metadata the site shipped with. Never overwrites edits. */
+/** Creates missing SEO records with the metadata the site shipped with. Never overwrites edits (or their "last updated" date). */
 export async function ensureSeoDefaults(): Promise<void> {
-  await SeoModel.updateOne({ key: 'global' }, { $setOnInsert: { key: 'global', ...GLOBAL_SEO_DEFAULTS } }, { upsert: true });
-  for (const p of SEO_PAGES) {
-    await SeoModel.updateOne({ key: p.key }, { $setOnInsert: { key: p.key, ...p.defaults } }, { upsert: true });
-  }
+  const now = new Date();
+  const insert = (key: string, fields: object) =>
+    SeoModel.updateOne({ key }, { $setOnInsert: { key, ...fields, createdAt: now, updatedAt: now } }, { upsert: true, timestamps: false });
+  await insert('global', GLOBAL_SEO_DEFAULTS);
+  for (const p of SEO_PAGES) await insert(p.key, p.defaults);
 }

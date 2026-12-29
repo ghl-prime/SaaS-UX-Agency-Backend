@@ -5,6 +5,7 @@ import { AdminModel } from '../modules/auth/admin.model.js';
 import { FolderModel } from '../modules/media/folder.model.js';
 import { seedProjects } from '../modules/projects/project.seed.js';
 import { ensureSeoDefaults } from '../modules/seo/seo.model.js';
+import { seedServices } from '../modules/services/service.seed.js';
 
 /** Idempotently create the page-wise system folders. Runs on every server start. */
 export async function ensureDefaultFolders(): Promise<void> {
@@ -32,6 +33,8 @@ export async function bootstrapData(): Promise<void> {
   await ensureSeoDefaults();
   const { imported } = await seedProjects();
   if (imported) console.log(`Imported ${imported} projects into MongoDB`);
+  const services = await seedServices();
+  if (services.imported) console.log(`Imported ${services.imported} services into MongoDB`);
 }
 
 /** Create the developer account from ADMIN_EMAIL / ADMIN_PASSWORD, or reset that account's password. */
